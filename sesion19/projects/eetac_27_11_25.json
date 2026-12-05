@@ -1,0 +1,15 @@
+{
+  "descripcion": "EETAC, 27/11/2025 (ejemplo del enunciado con plan de S2C)",
+  "lat": 41.27521686885157,
+  "lon": 1.9845298816694594,
+  "alt_m": 5,
+  "fecha": "2025-11-27",
+  "satelite": "S2C",
+  "elevacion_min_deg": 0,
+  "planes_kml": [
+    "planes/S2A_MP_ACQ__KML_20251113T150000_20251201T180000.kml",
+    "planes/S2B_MP_ACQ__KML_20251120T120000_20251208T150000.kml",
+    "planes/S2C_MP_ACQ__KML_20251113T120000_20251201T150000.kml"
+  ],
+  "fuente_coordenadas": "bdse-cdio1 del profesor (acquisition_forecaster/projects)"
+}

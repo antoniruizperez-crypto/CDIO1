@@ -1,0 +1,10 @@
+{
+  "descripcion": "EETAC (Castelldefels), segundo semestre de 2026: análisis histórico",
+  "lat": 41.27521686885157,
+  "lon": 1.9845298816694594,
+  "alt_m": 5,
+  "inicio": "2026-07-01",
+  "fin": "2027-01-01",
+  "nubes_max": 100,
+  "fuente_coordenadas": "bdse-cdio1 del profesor (acquisition_forecaster/projects)"
+}

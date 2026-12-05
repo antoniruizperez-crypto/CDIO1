@@ -1,0 +1,13 @@
+equipo,punto,descripcion,lat,lon,altura_m,duracion_s,metodo
+grupo_1,P1,esquina NO (blanco),41.2754224260,1.9842713440,56.7541,447,RTK
+grupo_2,P2,esquina NE (blanco),41.2754886530,1.9845761800,56.089,112,RTK
+grupo_3,P3,centro zona blanca,41.2753173200,1.9845104200,69.96,437,SPP
+grupo_4,P4,frontera blanco/negro - lado O,41.2751080180,1.9844144700,55.7079,335,PPK
+grupo_5,P5,centro del tablero (frontera),41.2751473070,1.9845371100,55.834,387,PPK
+grupo_6,P6,frontera blanco/negro - lado E,41.2752185800,1.9847517100,56.073,306,RTK
+grupo_7,P7,centro zona negra,41.2750286000,1.9846638000,56.0516,419,PPK
+grupo_8,P8,esquina SO (negro),41.2748346600,1.9845527900,55.497,200,RTK
+grupo_9,P9,esquina SE (negro),41.2749196900,1.9848709000,52.321,373,RTK
+grupo_10,P1,esquina NO (blanco),41.2754050000,1.9842738300,55.586,12,RTK
+grupo_11,P2,esquina NE (blanco),41.2754881700,1.9845771700,56.4,311,RTK
+grupo_12,P4,frontera blanco/negro - lado O,41.2751246700,1.9844280600,55.732,383,RTK

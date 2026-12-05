@@ -1,0 +1,31 @@
+{
+  "fecha": "2026-11-27",
+  "eetac_lat": 41.27521686885157,
+  "eetac_lon": 1.9845298816694594,
+  "semilado_eetac_m": 300,
+  "aoi_costa_geojson": "../projects/costa_principal/input/polygon.geojson",
+  "margen_aoi_m": 300,
+  "equipo": "grupo_12",
+  "factor_superresolucion": 4,
+  "fuente_coordenadas": "POINT de bdse-cdio1 del profesor (acquisition_forecaster/projects/eetac_27_11_26)",
+  "catalogo_stac": "copernicus",
+  "plantilla_tablero": {
+    "blanco": [
+      "P1",
+      "P2",
+      "P6",
+      "P4"
+    ],
+    "negro": [
+      "P4",
+      "P6",
+      "P9",
+      "P8"
+    ]
+  },
+  "carpetas_zips": [
+    "../Imagenes/zips_entrada",
+    "../Imagenes/zips_procesados",
+    "../Imagenes/zips_L1C"
+  ]
+}

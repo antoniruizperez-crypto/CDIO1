@@ -1,0 +1,10 @@
+{
+  "descripcion": "Estación terrena de Svalbard (SvalSat), 27/11/2026",
+  "lat": 78.2297,
+  "lon": 15.4078,
+  "alt_m": 500,
+  "fecha": "2026-11-27",
+  "satelite": "S2B",
+  "elevacion_min_deg": 0,
+  "fuente_coordenadas": "supuesto propio (el profesor no da Svalbard)"
+}

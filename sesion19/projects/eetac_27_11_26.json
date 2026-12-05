@@ -1,0 +1,16 @@
+{
+  "descripcion": "EETAC, día de la campaña de calibración (27/11/2026)",
+  "lat": 41.27521686885157,
+  "lon": 1.9845298816694594,
+  "alt_m": 5,
+  "fecha": "2026-11-27",
+  "satelite": "S2B",
+  "elevacion_min_deg": 0,
+  "planes_kml": [
+    "planes/S2A_MP_ACQ__KML_20261112T150000_20261130T180000.kml",
+    "planes/S2B_MP_ACQ__KML_20261105T120000_20261123T150000.kml",
+    "planes/S2B_MP_ACQ__KML_20261119T120000_20261207T150000.kml",
+    "planes/S2C_MP_ACQ__KML_20261112T120000_20261130T150000.kml"
+  ],
+  "fuente_coordenadas": "bdse-cdio1 del profesor (acquisition_forecaster/projects)"
+}
