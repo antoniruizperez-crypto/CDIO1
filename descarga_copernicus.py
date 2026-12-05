@@ -1,20 +1,25 @@
 """
-Descarga de imágenes Sentinel-2 L2A desde Copernicus Data Space Ecosystem
-(CDSE) para el área definida en un GeoJSON.
+descarga de imágenes Sentinel-2 L2A y/o L1C desde Copernicus Data Space
+Ecosystem (CDSE) para el área definida en un GeoJSON
 
-Para correr el código ejecutamos en el terminal directamente: "python descarga_copernicus.py --inicio fechadesde --fin fechahasta"
+--producto L2A   (por defecto) solo L2A  -> CARPETA_ENTRADA (para sesion5.py)
+--producto L1C   solo L1C                -> CARPETA_L1C (calibración radiométrica, sesiones 21-22)
+--producto ambos L2A y L1C, cada uno en su carpeta
 
-Los .zip se guardan en CARPETA_ENTRADA, listos para sesion5.py.
+para correr el código ejecutamos en el terminal directamente: "python descarga_copernicus.py --inicio fechadesde --fin fechahasta"
 
-Requiere: requests
+los .zip se guardan en CARPETA_ENTRADA, listos para sesion5.py
+
+requiere: requests
     pip install requests
 
-Credenciales (cuenta gratuita en https://dataspace.copernicus.eu):
-    export CDSE_USER="tu_email"
-    export CDSE_PASSWORD="tu_password"
+credenciales (cuenta gratuita en https://dataspace.copernicus.eu):
+    export CDSE_USER="tu_usuario"
+    export CDSE_PASSWORD="tu_contraseña"
 
 Uso:
     python descarga_copernicus.py --inicio 2026-06-01 --fin 2026-09-30
+    python descarga_copernicus.py --inicio 2026-11-27 --fin 2026-11-27 --producto ambos
 """
 
 import os
@@ -24,22 +29,26 @@ from datetime import date
 
 import requests
 
-# ---------------------------------------------------------------------------
-# Configuración
-# ---------------------------------------------------------------------------
+# configuración
 
-# Credenciales de CDSE. Si existen las variables de entorno CDSE_USER /
-# CDSE_PASSWORD, tienen prioridad sobre estos valores.
-CDSE_USER = "antoni.ruiz.perez@estudiantat.upc.edu"
-CDSE_PASSWORD = "00Copernicus*"
+# credenciales de CDSE. Si existen las variables de entorno CDSE_USER /
+# CDSE_PASSWORD, tienen prioridad sobre estos valores
+CDSE_USER = ""  # no subir credenciales: usa la variable de entorno CDSE_USER
+CDSE_PASSWORD = ""  # usa la variable de entorno CDSE_PASSWORD
 
 GEOJSON_PATH = "projects/costa_principal/input/polygon.geojson"
 CARPETA_ENTRADA = "Imagenes/zips_entrada"
 CARPETA_PROCESADOS = "Imagenes/zips_procesados"
+# los L1C van a una carpeta aparte para que sesion5.py (que trabaja con L2A)
+# no los procese ni los mueva; los usa radiometria_eetac.py (sesiones 21-22)
+CARPETA_L1C = "Imagenes/zips_L1C"
 
-# Filtro previo por nubosidad de TODA la escena (100x100 km). Es más laxo
+# tipo de producto de CDSE para cada nivel
+TIPO_PRODUCTO = {"L2A": "S2MSI2A", "L1C": "S2MSI1C"}
+
+# filtro previo por nubosidad de TODA la escena (100x100 km). Es más laxo
 # que el de sesion5.py (que mide solo la SCL) para no descartar escenas
-# cuya costa sí está despejada, pero evita bajar escenas totalmente nubladas.
+# cuya costa sí está despejada, pero evita bajar escenas totalmente nubladas
 NUBOSIDAD_MAX_ESCENA = 40.0
 
 URL_TOKEN = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
@@ -47,12 +56,10 @@ URL_CATALOGO = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
 URL_DESCARGA = "https://download.dataspace.copernicus.eu/odata/v1/Products({id})/$value"
 
 
-# ---------------------------------------------------------------------------
-# GeoJSON -> WKT
-# ---------------------------------------------------------------------------
+# geojson -> wkt
 
 def geojson_a_wkt(ruta):
-    """Convierte el primer Polygon del GeoJSON a WKT (lon lat), que es lo que pide el catálogo."""
+    """convierte el primer Polygon del GeoJSON a WKT (lon lat), que es lo que pide el catálogo"""
     with open(ruta, encoding="utf-8") as f:
         gj = json.load(f)
 
@@ -65,19 +72,17 @@ def geojson_a_wkt(ruta):
     return f"POLYGON(({puntos}))"
 
 
-# ---------------------------------------------------------------------------
-# Búsqueda en el catálogo
-# ---------------------------------------------------------------------------
+# búsqueda en el catálogo
 
-def buscar_productos(wkt, fecha_inicio, fecha_fin, nubosidad_max):
-    """Devuelve la lista de productos S2 L2A que intersectan el polígono."""
+def buscar_productos(wkt, fecha_inicio, fecha_fin, nubosidad_max, nivel="L2A"):
+    """devuelve la lista de productos S2 (L2A o L1C) que intersectan el polígono"""
     filtro = (
         "Collection/Name eq 'SENTINEL-2' "
         f"and OData.CSC.Intersects(area=geography'SRID=4326;{wkt}') "
         f"and ContentDate/Start ge {fecha_inicio}T00:00:00.000Z "
         f"and ContentDate/Start le {fecha_fin}T23:59:59.999Z "
         "and Attributes/OData.CSC.StringAttribute/any(a:a/Name eq 'productType' "
-        "and a/OData.CSC.StringAttribute/Value eq 'S2MSI2A') "
+        f"and a/OData.CSC.StringAttribute/Value eq '{TIPO_PRODUCTO[nivel]}') "
         "and Attributes/OData.CSC.DoubleAttribute/any(a:a/Name eq 'cloudCover' "
         f"and a/OData.CSC.DoubleAttribute/Value le {nubosidad_max})"
     )
@@ -95,12 +100,10 @@ def buscar_productos(wkt, fecha_inicio, fecha_fin, nubosidad_max):
     return productos
 
 
-# ---------------------------------------------------------------------------
-# Autenticación y descarga
-# ---------------------------------------------------------------------------
+# autenticación y descarga
 
 def obtener_token(usuario, password):
-    """Token de acceso (válido ~10 min, por eso se pide uno por descarga)."""
+    """token de acceso (válido ~10 min, por eso se pide uno por descarga)"""
     r = requests.post(
         URL_TOKEN,
         data={
@@ -116,7 +119,7 @@ def obtener_token(usuario, password):
 
 
 def descargar_producto(producto, destino_zip, usuario, password):
-    """Descarga un producto en streaming; escribe a .part y renombra al terminar."""
+    """descarga un producto en streaming; escribe a .part y renombra al terminar"""
     token = obtener_token(usuario, password)
     url = URL_DESCARGA.format(id=producto["Id"])
     parcial = destino_zip + ".part"
@@ -132,9 +135,7 @@ def descargar_producto(producto, destino_zip, usuario, password):
     os.rename(parcial, destino_zip)
 
 
-# ---------------------------------------------------------------------------
-# Programa principal
-# ---------------------------------------------------------------------------
+# programa principal
 
 def main():
     ap = argparse.ArgumentParser()
@@ -142,6 +143,8 @@ def main():
     ap.add_argument("--fin", default=date.today().isoformat(), help="YYYY-MM-DD")
     ap.add_argument("--nubosidad", type=float, default=NUBOSIDAD_MAX_ESCENA)
     ap.add_argument("--solo-listar", action="store_true", help="No descarga, solo muestra")
+    ap.add_argument("--producto", choices=["L2A", "L1C", "ambos"], default="L2A",
+                    help="Nivel a descargar: L2A (por defecto), L1C o ambos")
     args = ap.parse_args()
 
     usuario = os.environ.get("CDSE_USER", CDSE_USER)
@@ -153,15 +156,22 @@ def main():
     os.makedirs(CARPETA_PROCESADOS, exist_ok=True)
 
     wkt = geojson_a_wkt(GEOJSON_PATH)
-    productos = buscar_productos(wkt, args.inicio, args.fin, args.nubosidad)
-    print(f"{len(productos)} productos encontrados.")
+    niveles = ["L2A", "L1C"] if args.producto == "ambos" else [args.producto]
+    productos = []
+    for nivel in niveles:
+        encontrados = buscar_productos(wkt, args.inicio, args.fin, args.nubosidad, nivel)
+        print(f"{len(encontrados)} productos {nivel} encontrados.")
+        productos.extend((nivel, p) for p in encontrados)
+    if "L1C" in niveles:
+        os.makedirs(CARPETA_L1C, exist_ok=True)
 
-    for p in productos:
+    for nivel, p in productos:
         nombre_zip = p["Name"].replace(".SAFE", "") + ".zip"
-        ruta_entrada = os.path.join(CARPETA_ENTRADA, nombre_zip)
+        carpeta_destino = CARPETA_L1C if nivel == "L1C" else CARPETA_ENTRADA
+        ruta_entrada = os.path.join(carpeta_destino, nombre_zip)
         ruta_procesado = os.path.join(CARPETA_PROCESADOS, nombre_zip)
 
-        # Evita bajar de nuevo lo que ya está pendiente o ya procesado
+        # evita bajar de nuevo lo que ya está pendiente o ya procesado
         if os.path.exists(ruta_entrada) or os.path.exists(ruta_procesado):
             print(f"  Ya existe, se omite: {nombre_zip}")
             continue
@@ -171,7 +181,7 @@ def main():
             continue
 
         tam_mb = p.get("ContentLength", 0) / 1e6
-        print(f"  {nombre_zip}  ({tam_mb:.0f} MB)")
+        print(f"  [{nivel}] {nombre_zip}  ({tam_mb:.0f} MB)")
         if args.solo_listar:
             continue
 

@@ -1,8 +1,15 @@
 import os
+import re
 import subprocess
+import sys
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
+
+# carpeta de este script: los demás scripts se ejecutan desde aquí, así el panel
+# funciona aunque se abra desde otra carpeta (doble clic, IDE...)
+CARPETA_SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+
 
 class CoastalControlApp:
     def __init__(self, root):
@@ -10,7 +17,7 @@ class CoastalControlApp:
         self.root.title("Panel de Control - Monitorización y Pronóstico de Costa (CDIO1)")
         self.root.geometry("1100x750")
 
-        # Configurar estilos visuales
+        # configurar estilos visuales
         self.style = ttk.Style()
         self.style.theme_use("clam")
         
@@ -59,7 +66,7 @@ class CoastalControlApp:
     def build_descarga_tab(self):
         lbl_info = ttk.Label(
             self.tab_descarga, 
-            text="Descarga de imágenes Sentinel-2 L2A desde Copernicus Data Space Ecosystem:",
+            text="Descarga de imágenes Sentinel-2 (L2A y/o L1C) desde Copernicus Data Space Ecosystem:",
             font=("Helvetica", 11, "bold")
         )
         lbl_info.pack(anchor="w", pady=5)
@@ -81,6 +88,20 @@ class CoastalControlApp:
         self.ent_nube = ttk.Entry(form_frame, width=20)
         self.ent_nube.insert(0, "40.0")
         self.ent_nube.grid(row=2, column=1, sticky="w", padx=10)
+
+        # nivel de producto: L2A (costa, sesion5.py) y/o L1C (calibración radiométrica)
+        ttk.Label(form_frame, text="Producto a descargar:").grid(row=3, column=0, sticky="w", pady=5)
+        self.var_producto = tk.StringVar(value="L2A")
+        prod_frame = ttk.Frame(form_frame)
+        prod_frame.grid(row=3, column=1, sticky="w", padx=10)
+        for texto, valor in [("Solo L2A", "L2A"), ("Solo L1C", "L1C"), ("L2A + L1C", "ambos")]:
+            ttk.Radiobutton(prod_frame, text=texto, value=valor,
+                            variable=self.var_producto).pack(side="left", padx=(0, 10))
+        ttk.Label(
+            form_frame,
+            text="L2A -> Imagenes/zips_entrada (para sesion5.py) | L1C -> Imagenes/zips_L1C (calibración radiométrica)",
+            font=("Helvetica", 8, "italic"),
+        ).grid(row=4, column=0, columnspan=2, sticky="w")
 
         btn_frame = ttk.Frame(self.tab_descarga)
         btn_frame.pack(fill="x", pady=15)
@@ -179,29 +200,49 @@ class CoastalControlApp:
         self.console.pack(fill="both", expand=True)
 
     def log(self, text):
-        self.console.insert(tk.END, text + "\n")
-        self.console.see(tk.END)
+        # Tkinter no es seguro entre hilos: la escritura en la consola se
+        # programa en el hilo principal con after()
+        def escribir():
+            self.console.insert(tk.END, text + "\n")
+            self.console.see(tk.END)
+        self.root.after(0, escribir)
+
+    def parametros_descarga(self):
+        """valida el formulario y devuelve la lista de argumentos (o None)"""
+        inicio, fin = self.ent_inicio.get().strip(), self.ent_fin.get().strip()
+        for nombre, valor in (("Fecha Inicio", inicio), ("Fecha Fin", fin)):
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
+                messagebox.showerror("Dato no válido", f"{nombre} debe tener el formato YYYY-MM-DD.")
+                return None
+        if inicio > fin:
+            messagebox.showerror("Dato no válido", "La fecha de inicio es posterior a la de fin.")
+            return None
+        try:
+            nube = float(self.ent_nube.get().replace(",", "."))
+        except ValueError:
+            messagebox.showerror("Dato no válido", "La nubosidad máxima debe ser un número (0-100).")
+            return None
+        return ["descarga_copernicus.py", "--inicio", inicio, "--fin", fin,
+                "--nubosidad", str(nube), "--producto", self.var_producto.get()]
 
     def run_descarga_listar(self):
-        cmd = [
-            "python", "descarga_copernicus.py",
-            "--inicio", self.ent_inicio.get(),
-            "--fin", self.ent_fin.get(),
-            "--nubosidad", self.ent_nube.get(),
-            "--solo-listar"
-        ]
-        self.run_command(cmd)
+        cmd = self.parametros_descarga()
+        if cmd:
+            self.run_command(["python"] + cmd + ["--solo-listar"])
 
     def run_descarga_real(self):
-        cmd = [
-            "python", "descarga_copernicus.py",
-            "--inicio", self.ent_inicio.get(),
-            "--fin", self.ent_fin.get(),
-            "--nubosidad", self.ent_nube.get()
-        ]
-        self.run_command(cmd)
+        cmd = self.parametros_descarga()
+        if cmd:
+            self.run_command(["python"] + cmd)
 
     def run_command(self, cmd_list):
+        # "python" se sustituye por el mismo intérprete que ejecuta el panel
+        # (evita usar otro Python sin las librerías instaladas) y -u hace que
+        # la salida llegue a la consola en tiempo real
+        if cmd_list and cmd_list[0] == "python":
+            cmd_list = [sys.executable, "-u"] + cmd_list[1:]
+        entorno = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+
         def thread_target():
             self.log(f"\n[EJECUTANDO]: {' '.join(cmd_list)}")
             try:
@@ -210,7 +251,11 @@ class CoastalControlApp:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
-                    bufsize=1
+                    encoding="utf-8",
+                    errors="replace",
+                    bufsize=1,
+                    cwd=CARPETA_SCRIPTS,
+                    env=entorno,
                 )
                 for line in proc.stdout:
                     self.log(line.strip())

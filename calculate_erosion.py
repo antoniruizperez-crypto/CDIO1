@@ -194,6 +194,16 @@ def main(project, ground_truth=None, show_plot=True):
     if distance_results:
         print(f"Average distance between transects: {dist_reference / max(1, len(unew) - 1):.2f} meters")
 
+    if not distance_results:
+        # ocurre si solo hay una fecha (la propia referencia) o ninguna costa
+        # tiene puntos suficientes: no hay nada que comparar
+        plt.close(fig)
+        sys.exit(
+            "No hay distancias que calcular: hace falta al menos una costa además de la "
+            f"de referencia ({reference_date}). Fechas disponibles: {', '.join(sorted_dates_str)}. "
+            "Procesa más imágenes con sesion5.py o usa -g con la carpeta ground_truth."
+        )
+
     distance_df = pd.DataFrame(distance_results)
     total_transects = distance_df["transect_id"].nunique()
 

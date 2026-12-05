@@ -1,0 +1,9 @@
+# Imágenes descargadas y resultados generados (pesan mucho y se regeneran)
+Imagenes/
+projects/*/output/
+sesion19/output/
+sesion21_22/resultados_*/
+sesion21_22/distancias.csv
+*.png
+__pycache__/
+*.pyc

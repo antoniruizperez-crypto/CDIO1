@@ -7,8 +7,8 @@ import tensorflow as tf
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, Dense, Input
 
-# 1. CARGA DE DATOS HISTÓRICOS Y GROUND TRUTH 2025
-# Cargar la serie procesada previamente (o recomputarla rápido)
+# 1. carga de datos históricos y ground truth 2025
+# cargar la serie procesada previamente (o recomputarla rápido)
 CSV_PATH = "projects/costa_principal/output/estimated_erosion_accretion/shoreline_distances.csv"
 df = pd.read_csv(CSV_PATH, parse_dates=["date"])
 pivot_df = df.pivot(index="date", columns="transect_id", values="distance_m")
@@ -18,7 +18,7 @@ ts = pivot_df.mean(axis=1).resample("2W").mean().interpolate(method="linear")
 scaler = MinMaxScaler(feature_range=(0, 1))
 ts_scaled = scaler.fit_transform(ts.values.reshape(-1, 1))
 
-WINDOW_SIZE = 12  # Usar las últimas 12 observaciones (~6 meses) para predecir la siguiente
+WINDOW_SIZE = 12  # usar las últimas 12 observaciones (~6 meses) para predecir la siguiente
 
 def create_sliding_windows(data, window):
     X, y = [], []
@@ -29,7 +29,7 @@ def create_sliding_windows(data, window):
 
 X_train, y_train = create_sliding_windows(ts_scaled, WINDOW_SIZE)
 
-# 3. CONSTRUCCIÓN Y ENTRENAMIENTO DEL MODELO LSTM
+# 3. construcción y entrenamiento del modelo lstm
 model = Sequential([
     Input(shape=(WINDOW_SIZE, 1)),
     LSTM(50, activation="relu"),
@@ -43,7 +43,7 @@ history = model.fit(X_train, y_train, epochs=50, batch_size=16, verbose=0)
 HORIZON = 12  # 12 pasos quincenales = 6 meses (Ene - Jun 2025)
 future_dates = pd.date_range(start=ts.index[-1] + pd.Timedelta(days=14), periods=HORIZON, freq="2W")
 
-# Predicción Autoregresiva LSTM
+# predicción Autoregresiva LSTM
 current_window = ts_scaled[-WINDOW_SIZE:].copy().reshape(1, WINDOW_SIZE, 1)
 lstm_preds_scaled = []
 
@@ -54,8 +54,8 @@ for _ in range(HORIZON):
 
 lstm_preds = scaler.inverse_transform(np.array(lstm_preds_scaled).reshape(-1, 1)).flatten()
 
-# 5. PRONÓSTICO MODELO PARAMÉTRICO CON INTERVALO DE CONFIANZA 95%
-# Ajustamos el modelo Sigmoide + FFT como ejemplo
+# 5. pronóstico modelo paramétrico con intervalo de confianza 95%
+# ajustamos el modelo Sigmoide + FFT como ejemplo
 t_hist = np.arange(len(ts)).reshape(-1, 1)
 k = 0.5
 t_jump_idx = np.searchsorted(ts.index, pd.to_datetime("2020-02-01"))
@@ -67,23 +67,23 @@ from sklearn.linear_model import LinearRegression
 model_param = LinearRegression().fit(X_sig_hist, ts.values)
 trend_fit = model_param.predict(X_sig_hist)
 
-# Residuos e Intervalo de Confianza (95%)
+# residuos e Intervalo de Confianza (95%)
 residuals = ts.values - trend_fit
 sigma_res = np.std(residuals)
 
-# Extrapolación a 2025
+# extrapolación a 2025
 t_future = np.arange(len(ts), len(ts) + HORIZON).reshape(-1, 1)
 sigmoid_fut = 1 / (1 + np.exp(-k * (t_future.flatten() - t_jump_idx))).reshape(-1, 1)
 X_sig_fut = np.hstack([t_future, sigmoid_fut])
 
 trend_pred = model_param.predict(X_sig_fut)
 
-# Intervalo de confianza creciente con el horizonte h
+# intervalo de confianza creciente con el horizonte h
 h = np.arange(1, HORIZON + 1)
 ci_margin = 1.96 * sigma_res * np.sqrt(1 + h / len(ts))
-param_preds = trend_pred  # En este horizonte asumimos tendencia proyectada + ciclo
+param_preds = trend_pred  # en este horizonte asumimos tendencia proyectada + ciclo
 
-# 6. VISUALIZACIÓN DEL PRONÓSTICO Y COMPARACIÓN (2017-2025)
+# 6. visualización del pronóstico y comparación (2017-2025)
 plt.figure(figsize=(13, 6))
 plt.plot(ts.index, ts.values, label="Histórico Observado (2017-2024)", color="black")
 plt.plot(future_dates, param_preds, label="Pronóstico Paramétrico (Sigmoide)", color="blue", linestyle="--")

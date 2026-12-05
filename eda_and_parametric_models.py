@@ -6,19 +6,19 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 import os
 
-# 1. CARGA Y PREPARACIÓN DE DATOS (Parte 1)
+# 1. carga y preparación de datos (parte 1)
 CSV_PATH = "projects/costa_principal/output/estimated_erosion_accretion/shoreline_distances.csv"
 df = pd.read_csv(CSV_PATH, parse_dates=["date"])
 
-# Crear tabla pivote: Filas = Fechas, Columnas = Transectos
+# crear tabla pivote: Filas = Fechas, Columnas = Transectos
 pivot_df = df.pivot(index="date", columns="transect_id", values="distance_m")
 
-# A. Filtrar transectos con > 30% de NaNs
+# a. Filtrar transectos con > 30% de NaNs
 nan_threshold = 0.30
 valid_transects = pivot_df.columns[pivot_df.isna().mean() <= nan_threshold]
 pivot_filtered = pivot_df[valid_transects].copy()
 
-# B. Filtrar Outliers por transecto usando el método IQR
+# b. Filtrar Outliers por transecto usando el método IQR
 for col in pivot_filtered.columns:
     Q1 = pivot_filtered[col].quantile(0.25)
     Q3 = pivot_filtered[col].quantile(0.75)
@@ -27,16 +27,16 @@ for col in pivot_filtered.columns:
         (pivot_filtered[col] < (Q1 - 1.5 * IQR)) | (pivot_filtered[col] > (Q3 + 1.5 * IQR))
     )
 
-# C. Serie temporal agregada (media entre transectos válidos)
+# c. Serie temporal agregada (media entre transectos válidos)
 ts_raw = pivot_filtered.mean(axis=1)
 
-# D. Resampleado (ej. Quincenal '2W' o Mensual 'MS') e Interpolación lineal
+# d. Resampleado (ej. Quincenal '2W' o Mensual 'MS') e Interpolación lineal
 ts = ts_raw.resample("2W").mean().interpolate(method="linear")
 print(f"Serie temporal procesada: {len(ts)} muestras entre {ts.index.min().date()} y {ts.index.max().date()}")
 
-# 2. DINÁMICA DE EROSIÓN / ACRECIÓN (Parte 2)
-# Derivadas (Velocidad y Aceleración)
-dt = 1/24  # Suponiendo resampleado quincenal (~24 muestras por año)
+# 2. dinámica de erosión / acreción (parte 2)
+# derivadas (Velocidad y Aceleración)
+dt = 14 / 365.25  # resampleado "2W" = cada 14 días (~26 muestras por año), en años
 velocity = np.gradient(ts.values, dt)       # m/año
 acceleration = np.gradient(velocity, dt)   # m/año²
 
@@ -63,25 +63,25 @@ plt.show()
 # 3. MODELADO PARAMÉTRICO (3 Opciones de Tendencia + FFT)
 t = np.arange(len(ts)).reshape(-1, 1)
 
-# A. Modelo 1: Tendencia Lineal + FFT
+# a. Modelo 1: Tendencia Lineal + FFT
 model_lin = LinearRegression().fit(t, ts.values)
 trend_lin = model_lin.predict(t)
 
-# B. Modelo 2: Tendencia Step (Gloria - Feb 2020) + FFT
+# b. Modelo 2: Tendencia Step (Gloria - Feb 2020) + FFT
 t_jump_idx = np.searchsorted(ts.index, pd.to_datetime("2020-02-01"))
 step = (t.flatten() >= t_jump_idx).astype(int).reshape(-1, 1)
 X_step = np.hstack([t, step])
 model_step = LinearRegression().fit(X_step, ts.values)
 trend_step = model_step.predict(X_step)
 
-# C. Modelo 3: Tendencia Sigmoide + FFT
-k = 0.5  # Velocidad de transición
+# c. Modelo 3: Tendencia Sigmoide + FFT
+k = 0.5  # velocidad de transición
 sigmoid = 1 / (1 + np.exp(-k * (t.flatten() - t_jump_idx))).reshape(-1, 1)
 X_sig = np.hstack([t, sigmoid])
 model_sig = LinearRegression().fit(X_sig, ts.values)
 trend_sig = model_sig.predict(X_sig)
 
-# Función para descomponer armónicos mediante FFT
+# función para descomponer armónicos mediante FFT
 def fit_fft_cyclical(ts_detrended, n_harmonics=2):
     fft_vals = fft(ts_detrended)
     freqs = fftfreq(len(ts_detrended))
@@ -100,7 +100,7 @@ def fit_fft_cyclical(ts_detrended, n_harmonics=2):
         
     return np.real(ifft(fft_filtered))
 
-# Reconstrucción de cada modelo
+# reconstrucción de cada modelo
 cyclical_lin = fit_fft_cyclical(ts.values - trend_lin)
 reconstructed_lin = trend_lin + cyclical_lin
 
@@ -110,7 +110,7 @@ reconstructed_step = trend_step + cyclical_step
 cyclical_sig = fit_fft_cyclical(ts.values - trend_sig)
 reconstructed_sig = trend_sig + cyclical_sig
 
-# 4. EVALUACIÓN Y COMPARACIÓN DE MODELOS
+# 4. evaluación y comparación de modelos
 def get_metrics(y_true, y_pred):
     return {
         "MAE": mean_absolute_error(y_true, y_pred),
@@ -128,7 +128,7 @@ print("\n--- RESULTADOS DE LOS MODELOS PARAMÉTRICOS ---")
 for m_name, m_vals in metrics.items():
     print(f"{m_name:15s} | MAE: {m_vals['MAE']:.3f} m | RMSE: {m_vals['RMSE']:.3f} m | R2: {m_vals['R2']:.3f}")
 
-# Gráfica comparativa
+# gráfica comparativa
 plt.figure(figsize=(12, 6))
 plt.plot(ts.index, ts.values, label="Observado", color="gray", alpha=0.6)
 plt.plot(ts.index, reconstructed_lin, label=f"Lineal+FFT (R²={metrics['Linear + FFT']['R2']:.2f})")

@@ -14,15 +14,15 @@ from tqdm import tqdm
 
 import shoreline_utils as utils
 
-# Radio (en píxeles, 1 px = 10 m) del disco usado en el "closing" morfológico.
-# El closing rellena manchas de tierra (0) dentro del agua (1): radio 1 rellena
-# huecos de hasta ~2 px de ancho (~20 m), radio 2 hasta ~4 px (~40 m).
-# 0 desactiva la limpieza.
+# radio (en píxeles, 1 px = 10 m) del disco usado en el "closing" morfológico
+# el closing rellena manchas de tierra (0) dentro del agua (1): radio 1 rellena
+# huecos de hasta ~2 px de ancho (~20 m), radio 2 hasta ~4 px (~40 m)
+# 0 desactiva la limpieza
 CLOSING_RADIUS = 1
 
-# True  -> guarda las máscaras limpias (tras el closing) como GeoTIFF en clean_dir.
-# False -> no guarda nada (ni crea la carpeta); el closing se aplica igualmente
-#          en memoria para calcular los bordes.
+# true  -> guarda las máscaras limpias (tras el closing) como GeoTIFF en clean_dir
+# false -> no guarda nada (ni crea la carpeta); el closing se aplica igualmente
+#          en memoria para calcular los bordes
 SAVE_CLEAN_MASKS = True
 
 
@@ -60,8 +60,8 @@ def read_mask_band(src):
 
 def denoise_mask(mask_image, radius=CLOSING_RADIUS):
     """
-    Rellena las manchas de tierra (0) dentro del agua (1) con un "closing"
-    morfológico: dilatación + erosión, ambas con un disco de 'radio' px.
+    rellena las manchas de tierra (0) dentro del agua (1) con un "closing"
+    morfológico: dilatación + erosión, ambas con un disco de 'radio' px
 
     - La dilatación tapa los huecos de tierra más pequeños que el disco.
     - La erosión posterior devuelve a su tamaño original el agua, así que la
@@ -75,7 +75,7 @@ def denoise_mask(mask_image, radius=CLOSING_RADIUS):
 
 
 def save_mask_tif(mask, output_path, src_profile):
-    """Guarda la máscara limpia como GeoTIFF uint8 (0 = tierra, 1 = agua), georreferenciada."""
+    """guarda la máscara limpia como GeoTIFF uint8 (0 = tierra, 1 = agua), georreferenciada"""
     profile = src_profile.copy()
     profile.update(driver="GTiff", dtype=rasterio.uint8, count=1, nodata=None)
     with rasterio.open(output_path, "w", **profile) as dst:
@@ -86,11 +86,11 @@ def estimate_mask_edges(mask_file, aoi_proj, aoi_gdf, output_dir, clean_dir, clo
     with rasterio.open(mask_file) as src:
         raw_mask = read_mask_band(src)
 
-        # Denoising: closing sobre la máscara antes de calcular los bordes
+        # denoising: closing sobre la máscara antes de calcular los bordes
         mask_image = denoise_mask(raw_mask, closing_radius)
 
-        # Se guarda la máscara limpia en una carpeta APARTE de la de entrada
-        # (si estuviera en mask_dir, se volvería a procesar como una máscara más).
+        # se guarda la máscara limpia en una carpeta APARTE de la de entrada
+        # (si estuviera en mask_dir, se volvería a procesar como una máscara más)
         if SAVE_CLEAN_MASKS:
             save_mask_tif(mask_image, clean_dir / f"{mask_file.stem}_closed.tif", src.profile)
 
@@ -204,9 +204,9 @@ def main(project, mask_dir=None, polygon_path=None, clean_dir=None, closing_radi
         raster_crs = src.crs
     aoi_proj = aoi_gdf.to_crs(raster_crs)
 
-    # Se procesan TODAS las máscaras de mask_dir en cada ejecución: no se salta
+    # se procesan TODAS las máscaras de mask_dir en cada ejecución: no se salta
     # ninguna aunque ya tenga resultados de una ejecución anterior (se
-    # sobrescriben).
+    # sobrescriben)
     processed = 0
     no_coast = []
     for mask_file in tqdm(mask_files, desc="Extracting shoreline edges"):
