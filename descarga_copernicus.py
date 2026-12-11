@@ -19,6 +19,8 @@ Uso:
 
 import os
 import json
+import csv
+import re
 import argparse
 from datetime import date
 
@@ -28,10 +30,8 @@ import requests
 # Configuración
 # ---------------------------------------------------------------------------
 
-# Credenciales de CDSE. Si existen las variables de entorno CDSE_USER /
-# CDSE_PASSWORD, tienen prioridad sobre estos valores.
-CDSE_USER = "antoni.ruiz.perez@estudiantat.upc.edu"
-CDSE_PASSWORD = "00Copernicus*"
+# Credenciales de CDSE. Deben definirse mediante variables de entorno:
+# CDSE_USER y CDSE_PASSWORD. Nunca se almacenan en el repositorio.
 
 GEOJSON_PATH = "projects/costa_principal/input/polygon.geojson"
 CARPETA_ENTRADA = "Imagenes/zips_entrada"
@@ -45,6 +45,7 @@ NUBOSIDAD_MAX_ESCENA = 40.0
 URL_TOKEN = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
 URL_CATALOGO = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
 URL_DESCARGA = "https://download.dataspace.copernicus.eu/odata/v1/Products({id})/$value"
+REGISTRO_DESCARGAS = "Imagenes/registro_descargas.csv"
 
 
 # ---------------------------------------------------------------------------
@@ -136,6 +137,35 @@ def descargar_producto(producto, destino_zip, usuario, password):
 # Programa principal
 # ---------------------------------------------------------------------------
 
+def detectar_satelite(nombre_producto):
+    """Extrae S2A/B/C del nombre oficial del producto Copernicus."""
+    match = re.search(r"(?<![A-Z0-9])S2([ABC])(?![A-Z0-9])", nombre_producto.upper())
+    return f"S2{match.group(1)}" if match else ""
+
+
+def guardar_manifest(filas):
+    """Consolida metadatos de descarga para reutilizarlos por fecha y ZIP."""
+    if not filas:
+        return
+
+    os.makedirs(os.path.dirname(REGISTRO_DESCARGAS), exist_ok=True)
+
+    registros_existentes = []
+    if os.path.isfile(REGISTRO_DESCARGAS):
+        with open(REGISTRO_DESCARGAS, newline="", encoding="utf-8") as registro:
+            registros_existentes = list(csv.DictReader(registro))
+
+    por_zip = {fila["zip"]: fila for fila in registros_existentes}
+    por_zip.update({fila["zip"]: fila for fila in filas})
+
+    with open(REGISTRO_DESCARGAS, "w", newline="", encoding="utf-8") as registro:
+        escritor = csv.DictWriter(registro, fieldnames=[
+            "zip", "date", "satellite", "product_id", "product_name", "cloud_cover"
+        ])
+        escritor.writeheader()
+        escritor.writerows(sorted(por_zip.values(), key=lambda fila: fila["zip"]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--inicio", required=True, help="YYYY-MM-DD")
@@ -144,8 +174,8 @@ def main():
     ap.add_argument("--solo-listar", action="store_true", help="No descarga, solo muestra")
     args = ap.parse_args()
 
-    usuario = os.environ.get("CDSE_USER", CDSE_USER)
-    password = os.environ.get("CDSE_PASSWORD", CDSE_PASSWORD)
+    usuario = os.environ.get("CDSE_USER")
+    password = os.environ.get("CDSE_PASSWORD")
     if not args.solo_listar and not (usuario and password):
         raise SystemExit("Faltan las credenciales de CDSE")
 
@@ -156,8 +186,11 @@ def main():
     productos = buscar_productos(wkt, args.inicio, args.fin, args.nubosidad)
     print(f"{len(productos)} productos encontrados.")
 
+    registros = []
+
     for p in productos:
-        nombre_zip = p["Name"].replace(".SAFE", "") + ".zip"
+        nombre_producto = p["Name"]
+        nombre_zip = nombre_producto.replace(".SAFE", "") + ".zip"
         ruta_entrada = os.path.join(CARPETA_ENTRADA, nombre_zip)
         ruta_procesado = os.path.join(CARPETA_PROCESADOS, nombre_zip)
 
@@ -180,6 +213,17 @@ def main():
         except Exception as e:
             print(f"    ERROR descargando: {e}")
 
+        fecha = str(p.get("ContentDate", {}).get("Start", ""))[:10]
+        registros.append({
+            "zip": nombre_zip,
+            "date": fecha,
+            "satellite": detectar_satelite(nombre_producto),
+            "product_id": p.get("Id", ""),
+            "product_name": nombre_producto,
+            "cloud_cover": p.get("CloudCover", ""),
+        })
+
+    guardar_manifest(registros)
     print("Descarga terminada. Ahora puedes ejecutar sesion5.py")
 
 

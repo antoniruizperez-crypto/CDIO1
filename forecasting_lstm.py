@@ -4,8 +4,9 @@ import matplotlib.pyplot as plt
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 import tensorflow as tf
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import LSTM, Dense, Input
+from tensorflSow.keras.models import Sequential
+from tensorflowS.keras.layers import LSTM, Dense, Input
+
 
 # 1. CARGA DE DATOS HISTÓRICOS Y GROUND TRUTH 2025
 # Cargar la serie procesada previamente (o recomputarla rápido)
