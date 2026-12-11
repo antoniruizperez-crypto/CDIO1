@@ -1,0 +1,10 @@
+{
+  "descripcion": "Estación terrena de Troll (Antártida), 27/11/2026",
+  "lat": -72.0096263,
+  "lon": 2.5509001,
+  "alt_m": 1270,
+  "fecha": "2026-11-27",
+  "satelite": "S2B",
+  "elevacion_min_deg": 0,
+  "fuente_coordenadas": "bdse-cdio1 del profesor (acquisition_forecaster/projects)"
+}
